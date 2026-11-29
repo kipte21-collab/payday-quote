@@ -2600,6 +2600,12 @@
     /* 견적서 뒤에 자동으로 붙이는 첨부 PDF (급여업무대행·4대보험 업무범위 상세 내역서) */
     const ATTACHMENT_PDF_URL = 'attachments/payroll-service-detail.pdf';
 
+    /* 다운로드 파일명: [월급날]급여업무대행 견적서_고객사명.pdf (고객사명 없으면 생략) */
+    function quotePdfFileName(company) {
+      const name = String(company || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+      return '[월급날]급여업무대행 견적서' + (name ? '_' + name : '') + '.pdf';
+    }
+
     function downloadPdfBytes(bytes, filename) {
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
       const a = document.createElement('a');
@@ -2668,7 +2674,7 @@
     }
 
     btnPdf.addEventListener('click', function() {
-      const safeName = (companyEl.value.trim() || '견적서').replace(/[\\/:*?"<>|]/g, '_');
+      const fileName = quotePdfFileName(companyEl.value);
       const a4px = Math.round((210 / 25.4) * 96);
 
       btnPdf.disabled = true;
@@ -2742,7 +2748,7 @@ th,td{word-break:break-all;overflow-wrap:anywhere;}
 
           var opt = {
             margin: [3, 5, 5, 5],
-            filename: safeName + '_월급날_견적.pdf',
+            filename: fileName,
             image: { type: 'jpeg', quality: 0.97 },
             html2canvas: {
               scale: 2,
@@ -3610,7 +3616,7 @@ th,td{word-break:break-all;overflow-wrap:anywhere;}
 
     /* Standard PDF */
     document.getElementById('std-btn-pdf').addEventListener('click', function() {
-      var safeName = ((document.getElementById('std-company').value||'').trim()||'Standard견적서').replace(/[\\/:*?"<>|]/g,'_');
+      var fileName = quotePdfFileName(document.getElementById('std-company').value);
       var a4px = Math.round((210/25.4)*96);
       var btn = document.getElementById('std-btn-pdf');
       btn.disabled=true; btn.textContent='PDF 생성 중…';
@@ -3633,7 +3639,7 @@ th,td{word-break:break-all;overflow-wrap:anywhere;}
           if(!target){document.body.removeChild(iframe);doneErr(new Error('not found'));return;}
           var targetH=target.getBoundingClientRect().height||2000;
           iframe.style.height=(targetH+30)+'px';
-          var opt={margin:[3,5,5,5],filename:safeName+'_Standard_월급날_견적.pdf',image:{type:'jpeg',quality:0.97},html2canvas:{scale:2,useCORS:true,allowTaint:false,logging:false,backgroundColor:'#ffffff',windowWidth:a4px,windowHeight:targetH+40,x:0,y:0,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}};
+          var opt={margin:[3,5,5,5],filename:fileName,image:{type:'jpeg',quality:0.97},html2canvas:{scale:2,useCORS:true,allowTaint:false,logging:false,backgroundColor:'#ffffff',windowWidth:a4px,windowHeight:targetH+40,x:0,y:0,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}};
           saveQuoteWithAttachment(html2pdf().set(opt).from(target), opt.filename).then(function(){document.body.removeChild(iframe);doneOk();}).catch(function(e){document.body.removeChild(iframe);doneErr(e);});
         }).catch(function(e){document.body.removeChild(iframe);doneErr(e);});
       }
