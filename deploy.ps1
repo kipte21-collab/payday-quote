@@ -13,10 +13,11 @@ if (-not $src) {
 Write-Host "배포 대상: $($src.Name) (수정: $($src.LastWriteTime))" -ForegroundColor Cyan
 Copy-Item $src.FullName -Destination (Join-Path $PSScriptRoot 'index.html') -Force
 
-git add index.html
-$pending = git status --porcelain index.html
+# attachments 폴더: 견적서 PDF 뒤에 자동으로 붙는 첨부 PDF
+git add index.html attachments
+$pending = git status --porcelain index.html attachments
 if (-not $pending) {
-  Write-Host "변경사항이 없습니다. (index.html이 이미 최신 상태)" -ForegroundColor Yellow
+  Write-Host "변경사항이 없습니다. (index.html·첨부 PDF가 이미 최신 상태)" -ForegroundColor Yellow
   exit 0
 }
 

@@ -6,6 +6,7 @@
   <title>(주)월급날 — 견적서 작성</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body { font-family: 'Noto Sans KR', system-ui, sans-serif; }
@@ -2596,6 +2597,43 @@
     /* ===========================
        PDF 저장
     =========================== */
+    /* 견적서 뒤에 자동으로 붙이는 첨부 PDF (급여업무대행·4대보험 업무범위 상세 내역서) */
+    const ATTACHMENT_PDF_URL = 'attachments/payroll-service-detail.pdf';
+
+    function downloadPdfBytes(bytes, filename) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+    }
+
+    /* html2pdf 결과(견적서) + 첨부 PDF를 1개 파일로 병합해 다운로드.
+       첨부를 불러오지 못하면 견적서만 저장하고 안내한다. */
+    function saveQuoteWithAttachment(worker, filename) {
+      return worker.outputPdf('arraybuffer').then(function(quoteBuf) {
+        if (!window.PDFLib) throw new Error('pdf-lib not loaded');
+        return fetch(ATTACHMENT_PDF_URL)
+          .then(function(r) { if (!r.ok) throw new Error('attachment HTTP ' + r.status); return r.arrayBuffer(); })
+          .then(function(attBuf) {
+            const PDFDocument = window.PDFLib.PDFDocument;
+            return Promise.all([PDFDocument.load(quoteBuf), PDFDocument.load(attBuf)]).then(function(docs) {
+              const merged = docs[0];
+              return merged.copyPages(docs[1], docs[1].getPageIndices()).then(function(pages) {
+                pages.forEach(function(p) { merged.addPage(p); });
+                return merged.save();
+              });
+            });
+          })
+          .then(function(bytes) { downloadPdfBytes(bytes, filename); })
+          .catch(function(e) {
+            console.warn('첨부 PDF 병합 실패 — 견적서만 저장:', e);
+            downloadPdfBytes(quoteBuf, filename);
+            alert('상세 내역서를 불러오지 못해 견적서만 저장했습니다.');
+          });
+      });
+    }
+
     function fixNodeForPdfCapture(clonedDoc) {
       const a4px = Math.round((210 / 25.4) * 96);
       const de = clonedDoc.documentElement, body = clonedDoc.body;
@@ -2724,7 +2762,7 @@ th,td{word-break:break-all;overflow-wrap:anywhere;}
             pagebreak: { mode: ['css', 'legacy'] },  /* avoid-all 제거 → 자연스러운 페이지 흐름 */
           };
 
-          html2pdf().set(opt).from(target).save()
+          saveQuoteWithAttachment(html2pdf().set(opt).from(target), opt.filename)
             .then(function() { document.body.removeChild(iframe); doneOk(); })
             .catch(function(e) { document.body.removeChild(iframe); doneErr(e); });
         }).catch(function(e) { document.body.removeChild(iframe); doneErr(e); });
@@ -3596,7 +3634,7 @@ th,td{word-break:break-all;overflow-wrap:anywhere;}
           var targetH=target.getBoundingClientRect().height||2000;
           iframe.style.height=(targetH+30)+'px';
           var opt={margin:[3,5,5,5],filename:safeName+'_Standard_월급날_견적.pdf',image:{type:'jpeg',quality:0.97},html2canvas:{scale:2,useCORS:true,allowTaint:false,logging:false,backgroundColor:'#ffffff',windowWidth:a4px,windowHeight:targetH+40,x:0,y:0,scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}};
-          html2pdf().set(opt).from(target).save().then(function(){document.body.removeChild(iframe);doneOk();}).catch(function(e){document.body.removeChild(iframe);doneErr(e);});
+          saveQuoteWithAttachment(html2pdf().set(opt).from(target), opt.filename).then(function(){document.body.removeChild(iframe);doneOk();}).catch(function(e){document.body.removeChild(iframe);doneErr(e);});
         }).catch(function(e){document.body.removeChild(iframe);doneErr(e);});
       }
       if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(doCapture,100);}).catch(function(){setTimeout(doCapture,100);});}
